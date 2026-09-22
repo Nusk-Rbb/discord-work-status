@@ -22,8 +22,3 @@ result-*
 .DS_Store
 *.swp
 .idea/
-
-
-# Added by cargo
-
-/target
