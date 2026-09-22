@@ -44,7 +44,8 @@
         packages = pkgs.lib.optionalAttrs isLinux {
           default = pkgs.rustPlatform.buildRustPackage {
             pname = "discord-work-status";
-            version = "0.0.3";
+            # バージョンの出どころは src-tauri/Cargo.toml だけ。
+            version = (pkgs.lib.importTOML ./src-tauri/Cargo.toml).package.version;
 
             # フロントエンド (../src) も参照するのでリポジトリ全体を src にする。
             # flake なので git 管理下のファイルだけが対象（target/ は .gitignore 済み）。

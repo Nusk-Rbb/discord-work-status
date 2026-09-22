@@ -25,6 +25,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
 
+      # バージョンの出どころは src-tauri/Cargo.toml だけ。tauri.conf.json と flake.nix は
+      # そこから取るが、AUR の PKGBUILD はリポジトリ外に配布するので pkgver がリテラルに
+      # なる（sha256sums もリリース後に手で入れ直す）。ズレをここで検出する。
+      - name: version check
+        run: |
+          v=$(grep -m1 '^version' src-tauri/Cargo.toml | cut -d'"' -f2)
+          for f in packaging/aur/*/PKGBUILD; do
+            p=$(grep -m1 '^pkgver=' "$f" | cut -d= -f2)
+            [ "$p" = "$v" ] || { echo "::error file=$f::pkgver=$p != Cargo.toml $v"; exit 1; }
+          done
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
