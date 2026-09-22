@@ -36,6 +36,10 @@ jobs:
             [ "$p" = "$v" ] || { echo "::error file=$f::pkgver=$p != Cargo.toml $v"; exit 1; }
           done
 
+      # フォームの id と activity のキーの対応を確認する（Node のみ、依存なし）。
+      - name: frontend form check
+        run: node src/test_form.mjs
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
