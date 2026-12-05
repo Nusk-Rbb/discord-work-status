@@ -50,40 +50,17 @@ let connected = false;
 let saveTimer = null;
 
 // ---- DOM ----
-const $ = (id) => document.getElementById(id);
-const els = {
-  autoConnect: $("auto-connect"),
-  statusBadge: $("status-badge"),
-  connectBtn: $("connect-btn"),
-  presetList: $("preset-list"),
-  addPreset: $("add-preset"),
-  deletePreset: $("delete-preset"),
-  editorTitle: $("editor-title"),
-  name: $("f-name"),
-  details: $("f-details"),
-  state: $("f-state"),
-  largeImage: $("f-large-image"),
-  largeText: $("f-large-text"),
-  smallImage: $("f-small-image"),
-  smallText: $("f-small-text"),
-  pickerLarge: $("picker-large"),
-  pickerSmall: $("picker-small"),
-  elapsed: $("f-elapsed"),
-  btn1Label: $("f-btn1-label"),
-  btn1Url: $("f-btn1-url"),
-  btn2Label: $("f-btn2-label"),
-  btn2Url: $("f-btn2-url"),
-  applyBtn: $("apply-btn"),
-  clearBtn: $("clear-btn"),
-  toast: $("toast"),
-  // preview
-  pvLarge: $("pv-large"),
-  pvSmall: $("pv-small"),
-  pvDetails: $("pv-details"),
-  pvState: $("pv-state"),
-  pvElapsed: $("pv-elapsed"),
-  pvButtons: $("pv-buttons"),
-};
+//
+// id を 1 つずつ書き写す代わりに、id 付き要素を全部拾って kebab-case を camelCase に
+// 直したキーで引けるようにする。`<input id="f-large-image">` は els.fLargeImage。
+// HTML に欄を足したら JS 側は勝手に追従する（els / フォーム一覧の二重管理をやめる）。
+const camel = (s) => s.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
+const els = Object.fromEntries(
+  [...document.querySelectorAll("[id]")].map((el) => [camel(el.id), el])
+);
+
+// フォームの入力欄（id="f-*"）。activity のキーは接頭辞を落とせば得られる。
+const fieldEls = () => [...document.querySelectorAll('.form [id^="f-"]')];
 
 // ---- ユーティリティ ----
 function toast(msg, type = "ok") {
@@ -154,53 +131,57 @@ function selectPreset(id) {
     return;
   }
   const a = p.activity || emptyActivity();
-  els.name.value = p.name || "";
-  els.details.value = a.details || "";
-  els.state.value = a.state || "";
-  els.largeImage.value = a.largeImage || "";
-  els.largeText.value = a.largeText || "";
-  els.smallImage.value = a.smallImage || "";
-  els.smallText.value = a.smallText || "";
-  els.elapsed.checked = !!a.showElapsed;
   const btns = a.buttons || [];
-  els.btn1Label.value = btns[0]?.label || "";
-  els.btn1Url.value = btns[0]?.url || "";
-  els.btn2Label.value = btns[1]?.label || "";
-  els.btn2Url.value = btns[1]?.url || "";
+  writeForm({
+    name: p.name,
+    ...a,
+    btn1Label: btns[0]?.label,
+    btn1Url: btns[0]?.url,
+    btn2Label: btns[1]?.label,
+    btn2Url: btns[1]?.url,
+  });
 
-  markIconSelected(els.pickerLarge, els.largeImage);
-  markIconSelected(els.pickerSmall, els.smallImage);
+  markIconSelected(els.pickerLarge, els.fLargeImage);
+  markIconSelected(els.pickerSmall, els.fSmallImage);
   renderPresetList();
   updatePreview();
 }
 
+// 各入力欄に値を入れる。キーは id から接頭辞 f- を落としたもの（f-large-image → largeImage）。
+// 渡されなかったキーは空（チェックボックスは false）になる。
+function writeForm(values) {
+  for (const el of fieldEls()) {
+    const key = camel(el.id.slice(2));
+    if (el.type === "checkbox") el.checked = !!values[key];
+    else el.value = values[key] ?? "";
+  }
+}
+
 function clearForm() {
-  [
-    els.name, els.details, els.state, els.largeImage, els.largeText,
-    els.smallImage, els.smallText, els.btn1Label, els.btn1Url,
-    els.btn2Label, els.btn2Url,
-  ].forEach((el) => (el.value = ""));
-  els.elapsed.checked = false;
+  writeForm({});
   updatePreview();
 }
 
 // フォームの内容から activity オブジェクトを組み立てる
 function readActivity() {
-  const buttons = [];
-  if (els.btn1Label.value.trim() && els.btn1Url.value.trim()) {
-    buttons.push({ label: els.btn1Label.value.trim(), url: els.btn1Url.value.trim() });
+  const v = {};
+  for (const el of fieldEls()) {
+    const key = camel(el.id.slice(2));
+    v[key] = el.type === "checkbox" ? el.checked : el.value;
   }
-  if (els.btn2Label.value.trim() && els.btn2Url.value.trim()) {
-    buttons.push({ label: els.btn2Label.value.trim(), url: els.btn2Url.value.trim() });
-  }
+  // ラベルと URL が両方揃ったボタンだけ送る。個数の上限は Rust 側で 2 個に切る。
+  const buttons = [
+    { label: v.btn1Label, url: v.btn1Url },
+    { label: v.btn2Label, url: v.btn2Url },
+  ].filter((b) => b.label.trim() && b.url.trim());
   return {
-    details: els.details.value,
-    state: els.state.value,
-    largeImage: els.largeImage.value,
-    largeText: els.largeText.value,
-    smallImage: els.smallImage.value,
-    smallText: els.smallText.value,
-    showElapsed: els.elapsed.checked,
+    details: v.details,
+    state: v.state,
+    largeImage: v.largeImage,
+    largeText: v.largeText,
+    smallImage: v.smallImage,
+    smallText: v.smallText,
+    showElapsed: v.showElapsed,
     buttons,
   };
 }
@@ -209,15 +190,15 @@ function readActivity() {
 function onFormChange() {
   const p = currentPreset();
   if (!p) return;
-  p.name = els.name.value;
+  p.name = els.fName.value;
   p.activity = readActivity();
   // 一覧のラベルだけ更新（全再描画は避ける）
   const items = els.presetList.querySelectorAll(".preset-item");
   const idx = config.presets.indexOf(p);
   if (items[idx]) items[idx].textContent = p.name || "(名称未設定)";
   // URL を手打ちした場合もピッカーの選択状態を合わせる。
-  markIconSelected(els.pickerLarge, els.largeImage);
-  markIconSelected(els.pickerSmall, els.smallImage);
+  markIconSelected(els.pickerLarge, els.fLargeImage);
+  markIconSelected(els.pickerSmall, els.fSmallImage);
   updatePreview();
   scheduleSave();
 }
@@ -401,13 +382,11 @@ async function deletePreset() {
 
 // ---- イベント登録 ----
 function bindEvents() {
-  const formEls = [
-    els.name, els.details, els.state, els.largeImage, els.largeText,
-    els.smallImage, els.smallText, els.btn1Label, els.btn1Url,
-    els.btn2Label, els.btn2Url,
-  ];
-  formEls.forEach((el) => el.addEventListener("input", onFormChange));
-  els.elapsed.addEventListener("change", onFormChange);
+  // 欄ごとに listener を張らず、親で 1 回拾う（欄を足しても登録漏れが起きない）。
+  // text は input、チェックボックスは change で飛んでくるので両方見る。
+  const form = document.querySelector(".form");
+  form.addEventListener("input", onFormChange);
+  form.addEventListener("change", onFormChange);
 
   els.addPreset.addEventListener("click", addPreset);
   els.deletePreset.addEventListener("click", deletePreset);
@@ -460,8 +439,8 @@ async function checkForUpdate() {
 
 async function init() {
   bindEvents();
-  renderIconPicker(els.pickerLarge, els.largeImage);
-  renderIconPicker(els.pickerSmall, els.smallImage);
+  renderIconPicker(els.pickerLarge, els.fLargeImage);
+  renderIconPicker(els.pickerSmall, els.fSmallImage);
   try {
     config = await invoke("load_config");
   } catch (e) {

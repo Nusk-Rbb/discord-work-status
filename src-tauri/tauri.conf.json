@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Discord Work Status",
-  "version": "0.0.3",
   "identifier": "dev.nusk.discord-work-status",
   "build": {
     "frontendDist": "../src"

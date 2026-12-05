@@ -48,15 +48,6 @@ fn clear_activity(state: State<RpcState>) -> Result<(), String> {
     rpc::clear_activity(&state)
 }
 
-#[tauri::command]
-fn quit_app(app: AppHandle) {
-    // 切断してから終了
-    if let Some(state) = app.try_state::<RpcState>() {
-        let _ = rpc::disconnect(&state);
-    }
-    app.exit(0);
-}
-
 /// メインウィンドウを表示して前面に持ってくる。
 fn show_main_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -70,7 +61,6 @@ fn show_main_window(app: &AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(RpcState::default())
         .manage(update::PendingUpdate::default())
@@ -82,7 +72,6 @@ pub fn run() {
             is_connected,
             apply_activity,
             clear_activity,
-            quit_app,
             update::check_update,
             update::install_update,
         ])
