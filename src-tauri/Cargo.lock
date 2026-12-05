@@ -610,7 +610,7 @@ dependencies = [
 
 [[package]]
 name = "discord-work-status"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "discord-rich-presence",
  "serde",
