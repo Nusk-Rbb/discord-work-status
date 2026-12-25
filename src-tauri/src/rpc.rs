@@ -126,25 +126,23 @@ pub fn apply_activity(state: State<RpcState>, activity: ActivityInput) -> Result
     let large_text = activity.large_text.trim();
     let small_image = activity.small_image.trim();
     let small_text = activity.small_text.trim();
-    let mut assets = activity::Assets::new();
-    let mut has_assets = false;
-    if !large_image.is_empty() {
-        assets = assets.large_image(large_image);
-        has_assets = true;
-    }
-    if !large_text.is_empty() {
-        assets = assets.large_text(large_text);
-        has_assets = true;
-    }
-    if !small_image.is_empty() {
-        assets = assets.small_image(small_image);
-        has_assets = true;
-    }
-    if !small_text.is_empty() {
-        assets = assets.small_text(small_text);
-        has_assets = true;
-    }
-    if has_assets {
+    if [large_image, large_text, small_image, small_text]
+        .iter()
+        .any(|s| !s.is_empty())
+    {
+        let mut assets = activity::Assets::new();
+        if !large_image.is_empty() {
+            assets = assets.large_image(large_image);
+        }
+        if !large_text.is_empty() {
+            assets = assets.large_text(large_text);
+        }
+        if !small_image.is_empty() {
+            assets = assets.small_image(small_image);
+        }
+        if !small_text.is_empty() {
+            assets = assets.small_text(small_text);
+        }
         act = act.assets(assets);
     }
 
