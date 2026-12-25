@@ -5,48 +5,10 @@ mod update;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, State, WindowEvent,
+    AppHandle, Manager, WindowEvent,
 };
 
-use config::AppConfig;
-use rpc::{ActivityInput, RpcState};
-
-// ---- Tauri コマンド（フロントエンドから呼ばれる） ----
-
-#[tauri::command]
-fn load_config(app: AppHandle) -> Result<AppConfig, String> {
-    config::load(&app)
-}
-
-#[tauri::command]
-fn save_config(app: AppHandle, config: AppConfig) -> Result<(), String> {
-    config::save(&app, &config)
-}
-
-#[tauri::command]
-fn connect(state: State<RpcState>) -> Result<(), String> {
-    rpc::connect(&state)
-}
-
-#[tauri::command]
-fn disconnect(state: State<RpcState>) -> Result<(), String> {
-    rpc::disconnect(&state)
-}
-
-#[tauri::command]
-fn is_connected(state: State<RpcState>) -> bool {
-    rpc::is_connected(&state)
-}
-
-#[tauri::command]
-fn apply_activity(state: State<RpcState>, activity: ActivityInput) -> Result<(), String> {
-    rpc::apply_activity(&state, &activity)
-}
-
-#[tauri::command]
-fn clear_activity(state: State<RpcState>) -> Result<(), String> {
-    rpc::clear_activity(&state)
-}
+use rpc::RpcState;
 
 /// メインウィンドウを表示して前面に持ってくる。
 fn show_main_window(app: &AppHandle) {
@@ -65,13 +27,13 @@ pub fn run() {
         .manage(RpcState::default())
         .manage(update::PendingUpdate::default())
         .invoke_handler(tauri::generate_handler![
-            load_config,
-            save_config,
-            connect,
-            disconnect,
-            is_connected,
-            apply_activity,
-            clear_activity,
+            config::load_config,
+            config::save_config,
+            rpc::connect,
+            rpc::disconnect,
+            rpc::is_connected,
+            rpc::apply_activity,
+            rpc::clear_activity,
             update::check_update,
             update::install_update,
         ])
@@ -90,7 +52,7 @@ pub fn run() {
                     "show" => show_main_window(app),
                     "quit" => {
                         if let Some(state) = app.try_state::<RpcState>() {
-                            let _ = rpc::disconnect(&state);
+                            let _ = rpc::disconnect(state);
                         }
                         app.exit(0);
                     }
