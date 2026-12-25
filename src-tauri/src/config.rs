@@ -90,8 +90,9 @@ fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 /// 設定を読み込む。ファイルが無ければデフォルト（サンプルプリセット入り）を返す。
-pub fn load(app: &AppHandle) -> Result<AppConfig, String> {
-    let path = config_path(app)?;
+#[tauri::command]
+pub fn load_config(app: AppHandle) -> Result<AppConfig, String> {
+    let path = config_path(&app)?;
     if !path.exists() {
         return Ok(AppConfig::default());
     }
@@ -100,11 +101,12 @@ pub fn load(app: &AppHandle) -> Result<AppConfig, String> {
 }
 
 /// 設定を保存する。
-pub fn save(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
-    let path = config_path(app)?;
+#[tauri::command]
+pub fn save_config(app: AppHandle, config: AppConfig) -> Result<(), String> {
+    let path = config_path(&app)?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let data = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
+    let data = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
     fs::write(&path, data).map_err(|e| e.to_string())
 }

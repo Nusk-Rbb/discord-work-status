@@ -32,28 +32,14 @@ pub struct UpdateInfo {
     notes: Option<String>,
 }
 
-/// 今動いているバイナリが自動更新の対象かどうか。
+/// 今動いているバイナリが自動更新の対象かどうか。次の 2 つを弾く（理由の性質が違う）。
 ///
-/// updater プラグインは実行中のバイナリがどの形式で配布されたか（ビルド時に埋め込まれる
-/// マーカー）を見てインストール方法を選ぶ。ここで弾いているのは次の 2 つで、
-/// **理由の性質が違う**ので分けて書く。
-///
-/// - 開発ビルド（実バグの回避・外してはいけない）:
-///   dev ではマーカーが未パッチで `bundle_type()` が `None` になり、AppImage 扱いに
-///   フォールバックする。Linux の AppImage 更新は「現在の実行ファイルを置き換える」
-///   実装なので、`target/debug` のバイナリをダウンロードした AppImage で上書きしに
-///   いく。`tauri dev` のたびに起きる。
-///
-/// - `.deb` / `.rpm`（慎重策・外せる可能性が高い）:
-///   `install_deb` / `install_rpm` が **root 権限を要求する**（pkexec 等）。GUI から
-///   呼んだときに認証ダイアログが出るのか、黙って失敗して「更新を押したのに何も
-///   起きない」に見えるのかを確認できていないため、当面は更新なし扱いにしている。
-///
-///   注意: 「`latest.json` に deb のエントリが無いから」ではない。v0.0.3 の実物を
-///   確認したところ `linux-x86_64-deb` / `linux-x86_64-rpm` は両方生成されており、
-///   `get_urls` は `{os}-{arch}-{installer}` を先に引くので配信データは足りている。
-///   実機（Ubuntu Desktop 等、polkit agent のあるデスクトップ環境）で昇格プロンプト
-///   の挙動を確認できれば、この分岐は deb/rpm を通す方向に変えてよい。
+/// - 開発ビルド（実バグの回避・外してはいけない）: bundle マーカーが未パッチで
+///   `bundle_type()` が `None` → AppImage 扱いになり、`target/debug` のバイナリを
+///   ダウンロードした AppImage で上書きしにいく。
+/// - `.deb` / `.rpm`（慎重策）: `install_deb` / `install_rpm` は root 昇格を要求し、
+///   GUI から認証ダイアログが出るか未確認。`latest.json` には deb/rpm のエントリも
+///   あるので、polkit agent のある実機で確認できれば通してよい。
 fn is_updatable_bundle() -> bool {
     if tauri::is_dev() {
         return false;

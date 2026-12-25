@@ -5,6 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 use serde::{Deserialize, Serialize};
+use tauri::State;
 
 /// このアプリが接続する Discord Application ID（= Client ID）。
 ///
@@ -53,7 +54,8 @@ fn now_unix() -> i64 {
 }
 
 /// Discord に接続する。既存の接続があれば閉じてから繋ぎ直す。
-pub fn connect(state: &RpcState) -> Result<(), String> {
+#[tauri::command]
+pub fn connect(state: State<RpcState>) -> Result<(), String> {
     if CLIENT_ID.is_empty() || !CLIENT_ID.chars().all(|c| c.is_ascii_digit()) {
         return Err("ビルドに Application ID が埋め込まれていません（rpc.rs の CLIENT_ID）".into());
     }
@@ -74,7 +76,8 @@ pub fn connect(state: &RpcState) -> Result<(), String> {
 }
 
 /// Discord から切断する。
-pub fn disconnect(state: &RpcState) -> Result<(), String> {
+#[tauri::command]
+pub fn disconnect(state: State<RpcState>) -> Result<(), String> {
     if let Some(mut client) = state.client.lock().unwrap().take() {
         let _ = client.close();
     }
@@ -82,18 +85,20 @@ pub fn disconnect(state: &RpcState) -> Result<(), String> {
     Ok(())
 }
 
-pub fn is_connected(state: &RpcState) -> bool {
+#[tauri::command]
+pub fn is_connected(state: State<RpcState>) -> bool {
     state.client.lock().unwrap().is_some()
 }
 
 /// アクティビティ（プレゼンス）を適用する。
-pub fn apply_activity(state: &RpcState, input: &ActivityInput) -> Result<(), String> {
+#[tauri::command]
+pub fn apply_activity(state: State<RpcState>, activity: ActivityInput) -> Result<(), String> {
     let mut guard = state.client.lock().unwrap();
     let client = guard.as_mut().ok_or("Discord に接続していません")?;
 
     // 経過時間の開始時刻を決める。
     // 有効なら初回のみ現在時刻を記録し、以降は同じ値を使い回す。
-    let start_ts: Option<i64> = if input.show_elapsed {
+    let start_ts: Option<i64> = if activity.show_elapsed {
         let mut es = state.elapsed_start.lock().unwrap();
         if es.is_none() {
             *es = Some(now_unix());
@@ -104,42 +109,40 @@ pub fn apply_activity(state: &RpcState, input: &ActivityInput) -> Result<(), Str
         None
     };
 
-    // すべての参照は `input`（所有される引数）とローカル変数から借りるため、
+    // すべての参照は `activity`（所有される引数）とローカル変数から借りるため、
     // set_activity を呼ぶこのスコープ内で有効。
     let mut act = activity::Activity::new();
 
-    let details = input.details.trim();
+    let details = activity.details.trim();
     if !details.is_empty() {
         act = act.details(details);
     }
-    let act_state = input.state.trim();
+    let act_state = activity.state.trim();
     if !act_state.is_empty() {
         act = act.state(act_state);
     }
 
-    let large_image = input.large_image.trim();
-    let large_text = input.large_text.trim();
-    let small_image = input.small_image.trim();
-    let small_text = input.small_text.trim();
-    let mut assets = activity::Assets::new();
-    let mut has_assets = false;
-    if !large_image.is_empty() {
-        assets = assets.large_image(large_image);
-        has_assets = true;
-    }
-    if !large_text.is_empty() {
-        assets = assets.large_text(large_text);
-        has_assets = true;
-    }
-    if !small_image.is_empty() {
-        assets = assets.small_image(small_image);
-        has_assets = true;
-    }
-    if !small_text.is_empty() {
-        assets = assets.small_text(small_text);
-        has_assets = true;
-    }
-    if has_assets {
+    let large_image = activity.large_image.trim();
+    let large_text = activity.large_text.trim();
+    let small_image = activity.small_image.trim();
+    let small_text = activity.small_text.trim();
+    if [large_image, large_text, small_image, small_text]
+        .iter()
+        .any(|s| !s.is_empty())
+    {
+        let mut assets = activity::Assets::new();
+        if !large_image.is_empty() {
+            assets = assets.large_image(large_image);
+        }
+        if !large_text.is_empty() {
+            assets = assets.large_text(large_text);
+        }
+        if !small_image.is_empty() {
+            assets = assets.small_image(small_image);
+        }
+        if !small_text.is_empty() {
+            assets = assets.small_text(small_text);
+        }
         act = act.assets(assets);
     }
 
@@ -148,7 +151,7 @@ pub fn apply_activity(state: &RpcState, input: &ActivityInput) -> Result<(), Str
     }
 
     // Discord はボタン最大 2 個まで。ラベルと URL が両方揃っているものだけ。
-    let buttons: Vec<activity::Button> = input
+    let buttons: Vec<activity::Button> = activity
         .buttons
         .iter()
         .filter(|b| !b.label.trim().is_empty() && !b.url.trim().is_empty())
@@ -164,7 +167,8 @@ pub fn apply_activity(state: &RpcState, input: &ActivityInput) -> Result<(), Str
 }
 
 /// プレゼンスを消す（アクティビティ非表示）。
-pub fn clear_activity(state: &RpcState) -> Result<(), String> {
+#[tauri::command]
+pub fn clear_activity(state: State<RpcState>) -> Result<(), String> {
     let mut guard = state.client.lock().unwrap();
     let client = guard.as_mut().ok_or("Discord に接続していません")?;
     client.clear_activity().map_err(|e| e.to_string())?;
