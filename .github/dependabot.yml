@@ -1,0 +1,14 @@
+# ワークフローの Action は SHA で固定しているので、更新は Dependabot に任せる。
+# Cargo / npm の脆弱性修正は、リポジトリ設定の Dependabot security updates が別途 PR を出す。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # 公開直後のバージョンは避ける（乗っ取られたリリースは数日で取り下げられることが多い）
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

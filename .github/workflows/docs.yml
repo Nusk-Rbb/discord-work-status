@@ -13,8 +13,6 @@ on:
 
 permissions:
   contents: read
-  pages: write # Pages へのデプロイに必要
-  id-token: write # deploy-pages の OIDC 認証に必要
 
 # デプロイは同時に 1 つだけ。実行中のものは最後まで走らせる
 # （途中で止めると Pages が中途半端な状態で残るため cancel-in-progress は false）。
@@ -22,42 +20,50 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Action はタグではなくコミット SHA で固定する（タグは後から付け替えられるため）。
+# 更新は Dependabot が SHA ごと差し替える。
 jobs:
+  # npm の依存を動かすジョブには Pages の書き込み権限を渡さない
   build:
     name: build
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # lastUpdated を git の履歴から取るため全部持ってくる
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: docs/package-lock.json
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
 
+      # 依存の install スクリプトは動かさない（esbuild の postinstall が無くてもビルドは通る）
       - name: install dependencies
         working-directory: docs
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: build
         working-directory: docs
         run: npm run docs:build
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: docs/.vitepress/dist
 
   deploy:
     name: deploy
     needs: build
+    permissions:
+      pages: write # Pages へのデプロイに必要
+      id-token: write # deploy-pages の OIDC 認証に必要
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-22.04
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
