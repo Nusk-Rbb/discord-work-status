@@ -27,9 +27,11 @@ jobs:
 
     runs-on: ${{ matrix.platform }}
     # このジョブは署名鍵を扱うので、Action はタグではなくコミット SHA で固定する
-    # （タグは後から付け替えられるため）。更新するときは SHA ごと差し替える。
+    # （タグは後から付け替えられるため）。更新は Dependabot が SHA ごと差し替える。
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # contents: write のトークンを .git に残さない
 
       - name: install system dependencies (ubuntu only)
         if: matrix.platform == 'ubuntu-22.04'
@@ -52,8 +54,9 @@ jobs:
         with:
           node-version: lts/*
 
-      # lockfile 通りに入れる（npm install は lockfile を書き換えうる）
-      - run: npm ci
+      # lockfile 通りに入れ（npm install は lockfile を書き換えうる）、
+      # install スクリプトは動かさない（今の依存は 1 つも使っていない）
+      - run: npm ci --ignore-scripts
 
       - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:

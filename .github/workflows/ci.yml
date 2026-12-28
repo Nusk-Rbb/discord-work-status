@@ -11,12 +11,19 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
+# Action はタグではなくコミット SHA で固定する（タグは後から付け替えられるため）。
+# 更新は Dependabot が SHA ごと差し替える。
 jobs:
   check:
     name: fmt / clippy / build
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Tauri v2 の Linux ビルドに必要な系。webkit2gtk は 4.0 ではなく 4.1。
       # libappindicator3-dev はシステムトレイ用。
@@ -29,11 +36,12 @@ jobs:
       - name: frontend form check
         run: node src/test_form.mjs
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: stable
           components: rustfmt, clippy
 
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: "./src-tauri -> target"
 
@@ -43,10 +51,11 @@ jobs:
         run: cargo fmt --check
         working-directory: src-tauri
 
+      # --locked: Cargo.lock と食い違ったら黙って解決し直さず落とす
       - name: cargo clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
         working-directory: src-tauri
 
       - name: cargo build
-        run: cargo build
+        run: cargo build --locked
         working-directory: src-tauri
